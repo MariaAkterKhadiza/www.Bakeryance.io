@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin | Bakeryance</title><meta name="robots" content="noindex"><link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head>
+<body data-page="admin">
+<section class="phead"><div class="container"><h1>Admin <em>panel</em></h1><p>Manage your products, prices, photos and website details.</p></div></section>
+<section style="padding-top:30px"><div class="container narrow" id="gate"><div class="box"><h3>Enter PIN</h3><form id="gf"><input type="password" id="pin" placeholder="Admin PIN" required><button class="btn">Unlock</button></form></div></div>
+<div class="container" id="panel" style="display:none">
+ <div class="tools"><div class="chips"><button class="on" id="tP">Products</button><button id="tS">Website settings</button></div><button class="btn" id="addBtn">+ Add product</button></div>
+ <div class="box" id="vP" style="overflow:auto"><table><thead><tr><th></th><th>Name</th><th>Category</th><th>Price</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="box" id="vS" style="display:none"><form id="sForm">
+  <div class="two"><div><label>Hero image URL</label><input id="sHero"><input type="file" id="sHeroF" accept="image/*"></div><div><label>About image URL</label><input id="sAbout"><input type="file" id="sAboutF" accept="image/*"></div></div>
+  <div><label>Custom cake banner image URL</label><input id="sBanner"><input type="file" id="sBannerF" accept="image/*"></div>
+  <div class="two"><div><label>Currency symbol</label><input id="sCur"></div><div><label>WhatsApp number (8801XXXXXXXXX)</label><input id="sWa"></div></div>
+  <div><label>Messenger link (https://m.me/yourpage)</label><input id="sMsgr"></div>
+  <div><label>bKash / Nagad number</label><input id="sPay"></div>
+  <div><label>Address</label><input id="sAddr"></div>
+  <div class="two"><div><label>Phone</label><input id="sPhone"></div><div><label>Email</label><input id="sEmail"></div></div>
+  <div><label>Opening hours</label><input id="sHours"></div>
+  <button class="btn" type="submit">Save settings</button><button class="btn danger" type="button" id="resetAll">Reset everything to default</button></form></div>
+ <p style="margin-top:20px"><a class="more" href="index.html">← Back to website</a></p>
+</div></section>
+<div class="modal" id="pModal"><div class="bx"><h3 id="pTitle">Add product</h3><form id="pForm">
+ <img class="prev" id="pPrev" alt=""><div><label>Image URL</label><input id="pImg" placeholder="https://..."></div><div><label>Or upload photo</label><input type="file" id="pFile" accept="image/*"></div>
+ <div><label>Name</label><input id="pName" required></div>
+ <div class="two"><div><label>Category</label><input id="pCat" list="cl" required><datalist id="cl"></datalist></div><div><label>Tag (e.g. Best Seller)</label><input id="pTag"></div></div>
+ <div><label>Sizes &amp; prices — format: 1 lb:1800, 2 lb:3400</label><input id="pSizes" required></div>
+ <div><label>Short description</label><input id="pDesc" required></div>
+ <div><label>Full description</label><textarea id="pDet" rows="4"></textarea></div>
+ <div><label>Ingredients</label><input id="pIng"></div><div><label>Storage &amp; care</label><input id="pCare"></div>
+ <button class="btn" type="submit">Save product</button><button type="button" class="btn ghost" data-close>Cancel</button></form></div></div>
+<div class="overlay" id="overlay"></div><div class="toast" id="toast"></div>
+<script src="app.js"></script>
+<script>
+let editId=null,ok=false;try{ok=sessionStorage.getItem("adm")==="1"}catch(e){}
+function unlock(){$("#gate").style.display="none";$("#panel").style.display="block";rows()}
+function rows(){$("#rows").innerHTML=db.products.map(p=>`<tr><td>${p.img?`<img src="${esc(p.img)}" alt="" onerror="this.remove()">`:emo(p.cat)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.cat)}</td><td>${priceText(p)}</td>
+ <td style="white-space:nowrap"><button class="btn sm ghost" data-e="${p.id}">Edit</button> <button class="btn sm danger" data-x="${p.id}">Delete</button></td></tr>`).join("");
+ $("#cl").innerHTML=cats().map(c=>`<option value="${esc(c)}">`).join("")}
+ready(()=>{
+ $("#overlay").onclick=closeAll;
+ if(ok)unlock();
+ $("#gf").onsubmit=e=>{e.preventDefault();if($("#pin").value===PIN){try{sessionStorage.setItem("adm","1")}catch(x){}unlock()}else toast("Wrong PIN")};
+ $("#tP").onclick=()=>{$("#vP").style.display="";$("#vS").style.display="none";$("#tP").classList.add("on");$("#tS").classList.remove("on")};
+ $("#tS").onclick=()=>{$("#vS").style.display="";$("#vP").style.display="none";$("#tS").classList.add("on");$("#tP").classList.remove("on");fillS()};
+ document.addEventListener("click",e=>{const b=e.target.closest("[data-e],[data-x]");if(!b)return;
+  if(b.dataset.e)open(+b.dataset.e);else if(confirm("Delete this product?")){db.products=db.products.filter(p=>p.id!==+b.dataset.x);save();rows()}});
+ $("#addBtn").onclick=()=>open(null);
+ $("#pImg").oninput=e=>{$("#pPrev").dataset.d="";$("#pPrev").src=e.target.value};
+ $("#pFile").onchange=async e=>{if(!e.target.files[0])return;const d=await readImage(e.target.files[0]);$("#pPrev").src=d;$("#pPrev").dataset.d=d;$("#pImg").value=""};
+ $("#pForm").onsubmit=e=>{e.preventDefault();
+  const d={name:$("#pName").value.trim(),cat:$("#pCat").value.trim(),tag:$("#pTag").value.trim(),sizes:$("#pSizes").value.trim(),desc:$("#pDesc").value.trim(),details:$("#pDet").value.trim(),ingredients:$("#pIng").value.trim(),care:$("#pCare").value.trim(),img:$("#pPrev").dataset.d||$("#pImg").value.trim()};
+  if(editId)Object.assign(getP(editId),d);else db.products.push({id:Date.now(),...d});
+  cart=[];save();closeAll();rows();toast("Product saved")};
+ const M={sHero:"hero",sAbout:"about",sBanner:"banner",sCur:"cur",sWa:"wa",sMsgr:"msgr",sPay:"pay",sAddr:"addr",sPhone:"phone",sEmail:"email",sHours:"hours"};
+ window.fillS=()=>{for(const k in M){const v=db.settings[M[k]]||"";$("#"+k).value=v.startsWith("data:")?"":v}};
+ ["sHero","sAbout","sBanner"].forEach(k=>$("#"+k+"F").onchange=async e=>{if(!e.target.files[0])return;db.settings[M[k]]=await readImage(e.target.files[0],1400);$("#"+k).value="";toast("Image loaded – press Save")});
+ $("#sForm").onsubmit=e=>{e.preventDefault();for(const k in M){const v=$("#"+k).value.trim();if(v)db.settings[M[k]]=v}save();toast("Settings saved")};
+ $("#resetAll").onclick=()=>{if(confirm("Reset all products and settings?")){db=JSON.parse(JSON.stringify(DEFAULT));cart=[];save();rows();fillS();toast("Reset done")}};
+});
+function open(id){editId=id;const p=getP(id)||{name:"",cat:"",tag:"",sizes:"",desc:"",details:"",ingredients:"",care:"",img:""};
+ $("#pTitle").textContent=id?"Edit product":"Add product";
+ [["pName","name"],["pCat","cat"],["pTag","tag"],["pSizes","sizes"],["pDesc","desc"],["pDet","details"],["pIng","ingredients"],["pCare","care"]].forEach(([i,k])=>$("#"+i).value=p[k]||"");
+ const up=(p.img||"").startsWith("data:");$("#pImg").value=up?"":p.img;$("#pPrev").src=p.img||"";$("#pPrev").dataset.d=up?p.img:"";$("#pFile").value="";modal("#pModal",true)}
+document.addEventListener("click",e=>{if(e.target.closest("[data-close]"))closeAll()});
+</script></body></html>
